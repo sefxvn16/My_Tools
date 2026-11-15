@@ -13,3 +13,5 @@
 - Tiến độ từ luồng thật, không giả lập phần trăm hoặc kết quả.
 - Màn hẹp một cột, công cụ xuống hàng, nguồn dài ngắt dòng.
 - SVG trang trí ẩn khỏi accessibility; điều khiển có nhãn và focus rõ; hỗ trợ reduced motion.
+- Cỡ chữ đã duyệt: chữ phụ 0.875rem; nội dung, nhãn và nút 1rem; transcript 1.125rem; tiêu đề panel 1.25rem; tiêu đề vùng trống 1.375rem. Giữ cỡ h1 hiện có.
+- Không giảm cỡ chữ nội dung trên mobile. Giãn dòng hướng dẫn 1.6, transcript 1.7; ô số bước tăng theo chữ, nhóm nút chạy/dừng xuống hàng khi thiếu chỗ.
