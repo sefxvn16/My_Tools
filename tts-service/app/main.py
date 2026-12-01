@@ -6,6 +6,7 @@ Quản lý các API endpoints và luồng xử lý bất đồng bộ cho cả 2
 Chạy local (python run.py) hoặc làm backend public trên Render cho transcript-me.pages.dev.
 """
 
+import os
 import re
 import time
 import uuid
@@ -63,8 +64,11 @@ app = FastAPI(
 )
 
 # Giao diện trên transcript-me.pages.dev gọi API này từ origin khác; localhost để thử khi phát triển
+# EXTRA_ALLOWED_ORIGIN: tên miền riêng của giao diện, đặt trên host để không nằm trong repo công khai
+_extra_origin = os.environ.get("EXTRA_ALLOWED_ORIGIN", "").strip()
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=[_extra_origin] if _extra_origin else [],
     allow_origin_regex=r"https://(?:[a-z0-9-]+\.)?transcript-me\.pages\.dev|http://(?:localhost|127\.0\.0\.1)(?::\d+)?",
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],

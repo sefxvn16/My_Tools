@@ -16,7 +16,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 VIDEO_URL = "https://www.facebook.com/share/v/1cJ7U3xjpA/"
 MAX_BYTES = 64 * 1024 * 1024
-ALLOWED_ORIGIN = "https://transcript-me.pages.dev"
+# EXTRA_ALLOWED_ORIGIN: custom domain of the site, set on the host so it stays out of this public repo
+ALLOWED_ORIGINS = {"https://transcript-me.pages.dev", os.environ.get("EXTRA_ALLOWED_ORIGIN", "").strip()} - {""}
 FACEBOOK_HOSTS = {"facebook.com", "www.facebook.com", "m.facebook.com",
                   "mbasic.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch"}
 trial_lock = threading.Lock()
@@ -174,8 +175,9 @@ def perform_trial(video_url=VIDEO_URL, include_audio=False):
 class Handler(BaseHTTPRequestHandler):
     def cors_headers(self):
         self.send_header("Vary", "Origin")
-        if self.headers.get("Origin") == ALLOWED_ORIGIN:
-            self.send_header("Access-Control-Allow-Origin", ALLOWED_ORIGIN)
+        origin = self.headers.get("Origin")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
 
     def send_json(self, status, data):
         body = json.dumps(data).encode()
@@ -188,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path != "/audio" or self.headers.get("Origin") != ALLOWED_ORIGIN:
+        if self.path != "/audio" or self.headers.get("Origin") not in ALLOWED_ORIGINS:
             self.send_json(403, {"error": "Origin is not allowed"})
             return
         self.send_response(204)
@@ -227,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             trial_lock.release()
 
     def download_audio(self):
-        if self.headers.get("Origin") != ALLOWED_ORIGIN:
+        if self.headers.get("Origin") not in ALLOWED_ORIGINS:
             self.send_json(403, {"error": "Origin is not allowed"})
             return
         if self.headers.get_content_type() != "application/json":
