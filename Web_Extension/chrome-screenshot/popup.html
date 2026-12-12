@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Screen Capture</title>
+  <style>
+    :root {
+      --c-primary: #2563eb;
+      --c-primary-hover: #1d4ed8;
+      --c-accent: #0ea5e9;
+      --c-bg: #fff;
+      --c-surface: #f8fafc;
+      --c-border: #e2e8f0;
+      --c-text: #0f172a;
+      --c-muted: #64748b;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0 }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      width: 320px; padding: 16px;
+      background: var(--c-bg); color: var(--c-text); user-select: none;
+    }
+
+    .header {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 16px; padding-bottom: 12px;
+      border-bottom: 1px solid var(--c-border);
+    }
+    .header-icon {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 16px;
+    }
+    .header-title { font-size: 15px; font-weight: 700 }
+
+    .section {
+      background: var(--c-surface); border: 1px solid var(--c-border);
+      border-radius: var(--radius); padding: 12px; margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .5px; color: var(--c-muted); margin-bottom: 8px;
+    }
+
+    .format-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+    .format-card {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px; background: #fff;
+      border: 1.5px solid var(--c-border); border-radius: 6px;
+      cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: border-color .2s, background .2s, color .2s;
+    }
+    .format-card input { cursor: pointer; accent-color: var(--c-primary) }
+    .format-card:hover { border-color: var(--c-accent) }
+    .format-card.active { border-color: var(--c-primary); background: #eff6ff; color: var(--c-primary) }
+
+    /* Khối thư mục lưu trữ */
+    .folder-block { margin-top: 4px; }
+    .folder-selected-box {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #fff; border: 1.5px solid var(--c-border);
+      border-radius: 6px; padding: 8px 10px; gap: 8px;
+    }
+    .folder-info {
+      display: flex; align-items: center; gap: 6px; overflow: hidden;
+    }
+    .folder-icon { font-size: 15px; flex-shrink: 0; }
+    .folder-name {
+      font-size: 12px; font-weight: 600; color: var(--c-primary);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .btn-text {
+      background: none; border: none; color: var(--c-muted);
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      text-decoration: underline; flex-shrink: 0; padding: 2px 4px;
+    }
+    .btn-text:hover { color: var(--c-primary); }
+
+    .checkbox-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; cursor: pointer; margin-top: 8px;
+    }
+    .checkbox-row input { cursor: pointer; accent-color: var(--c-primary); width: 15px; height: 15px }
+
+    .actions { display: flex; flex-direction: column; gap: 8px }
+    .btn {
+      width: 100%; padding: 10px 14px; border: none; border-radius: var(--radius);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all .2s ease;
+    }
+    .btn:active { transform: translateY(0) }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
+      color: #fff; box-shadow: 0 2px 4px rgba(37,99,235,.2);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(37,99,235,.3) }
+    .btn-secondary { background: #fff; color: var(--c-text); border: 1.5px solid var(--c-border) }
+    .btn-secondary:hover { background: var(--c-surface); border-color: var(--c-muted); transform: translateY(-1px) }
+
+    .status-msg { margin-top: 10px; font-size: 11px; text-align: center; color: #dc2626; display: none }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-icon">📷</div>
+    <div class="header-title">Chụp Màn Hình</div>
+  </div>
+
+  <!-- Chọn định dạng -->
+  <div class="section">
+    <div class="section-title">Định dạng ảnh</div>
+    <div class="format-group">
+      <label class="format-card active" id="card-png">
+        <input type="radio" name="format" value="png" id="fmt-png" checked>
+        <span>PNG</span>
+      </label>
+      <label class="format-card" id="card-jpg">
+        <input type="radio" name="format" value="jpg" id="fmt-jpg">
+        <span>JPG</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Thư mục tải xuống: Có nút chọn thư mục, hiển thị đường dẫn sau khi chọn và nút đổi thư mục khác -->
+  <div class="section">
+    <div class="section-title">Thư mục tải xuống</div>
+    
+    <!-- Trạng thái 1: Chưa chọn thư mục -->
+    <div id="box-unselected" class="folder-block">
+      <button id="btn-choose-folder" class="btn btn-secondary" style="font-size: 12px; padding: 8px 12px;">
+        📁 Chọn thư mục lưu
+      </button>
+    </div>
+
+    <!-- Trạng thái 2: Đã chọn thư mục -->
+    <div id="box-selected" class="folder-block" style="display: none;">
+      <div class="folder-selected-box">
+        <div class="folder-info">
+          <span class="folder-icon">📁</span>
+          <span id="folder-name-display" class="folder-name"></span>
+        </div>
+        <button id="btn-change-folder" class="btn-text" title="Chọn thư mục khác">
+          Đổi thư mục
+        </button>
+      </div>
+    </div>
+
+    <label class="checkbox-row">
+      <input type="checkbox" id="remember-folder" checked>
+      <span>Nhớ thư mục này</span>
+    </label>
+  </div>
+
+  <!-- Các nút hành động -->
+  <div class="actions">
+    <button id="btn-area" class="btn btn-primary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 2v4M2 6h4M18 2v4M22 6h-4M6 22v-4M2 18h4M18 22v-4M22 18h-4"/>
+        <rect x="6" y="6" width="12" height="12" rx="1"/>
+      </svg>
+      Chụp vùng chọn
+    </button>
+    <button id="btn-full" class="btn btn-secondary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+        <rect x="4" y="17" width="16" height="4" rx="1"/>
+      </svg>
+      Chụp toàn trang
+    </button>
+  </div>
+  <div id="status" class="status-msg"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

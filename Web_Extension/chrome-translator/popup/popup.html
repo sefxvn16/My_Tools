@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EN→VI Translator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <span class="logo">🌐</span>
+        <div class="header-title">
+          <span class="app-name">EN→VI Translator</span>
+          <span class="domain-info" id="domain-info">Ready</span>
+        </div>
+      </div>
+      <button class="btn-icon" id="btn-settings" title="Settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Status Banner (errors, warnings) -->
+    <div class="status-banner hidden" id="status-banner">
+      <span class="status-icon" id="status-icon">⚠️</span>
+      <span class="status-message" id="status-message"></span>
+    </div>
+
+    <!-- API Key Warning -->
+    <div class="warning-card hidden" id="no-api-key-warning">
+      <div class="warning-icon">🔑</div>
+      <div class="warning-text">
+        <strong>API Key Required</strong>
+        <span>Open Settings to configure your Gemini API key.</span>
+      </div>
+      <button class="btn-link" id="btn-open-settings-warning">Configure</button>
+    </div>
+
+    <!-- Main Actions -->
+    <div class="action-section" id="action-section">
+      <!-- Style Selector -->
+      <div class="style-row">
+        <label class="style-label">Style</label>
+        <select class="style-select" id="style-select">
+          <option value="natural">Natural</option>
+          <option value="academic">Academic / Professional</option>
+          <option value="literal">Literal (Study)</option>
+        </select>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="action-buttons">
+        <button class="btn-primary" id="btn-translate">
+          <span class="btn-icon-left">🔄</span>
+          <span class="btn-text">Translate Page</span>
+        </button>
+        <button class="btn-secondary hidden" id="btn-restore">
+          <span class="btn-icon-left">↩️</span>
+          <span class="btn-text">Restore Original</span>
+        </button>
+      </div>
+
+      <!-- Selected Text Button -->
+      <button class="btn-selection hidden" id="btn-translate-selection">
+        <span class="btn-icon-left">✂️</span>
+        <span class="btn-text">Translate Selected Text</span>
+      </button>
+    </div>
+
+    <!-- Progress Section -->
+    <div class="progress-section hidden" id="progress-section">
+      <div class="progress-header">
+        <span class="progress-label" id="progress-label">Translating...</span>
+        <button class="btn-cancel" id="btn-cancel">Cancel</button>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progress-bar"></div>
+      </div>
+      <div class="progress-stats" id="progress-stats">
+        <span id="progress-done">0</span> / <span id="progress-total">0</span> segments
+        · Batch <span id="progress-batch">0</span>/<span id="progress-batches">0</span>
+      </div>
+    </div>
+
+    <!-- Result Section -->
+    <div class="result-section hidden" id="result-section">
+      <div class="result-row">
+        <span class="result-icon" id="result-icon">✅</span>
+        <span class="result-text" id="result-text">Translation complete</span>
+      </div>
+      <div class="result-stats" id="result-stats"></div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span class="footer-model" id="footer-model">Model: —</span>
+      <span class="footer-version" id="footer-version">v1.0.0</span>
+    </footer>
+  </div>
+
+  <!-- Scripts (load order matters) -->
+  <script src="../scripts/config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

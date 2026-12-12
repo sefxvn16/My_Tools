@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>EN→VI Translator – Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <span class="logo">🌐</span>
+      <h1>EN→VI Translator <span class="subtitle">Settings</span></h1>
+    </header>
+
+    <!-- ─── API Configuration ─────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">Gemini API Configuration</h2>
+      <p class="section-desc">
+        Get a free API key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>.
+        Create a new project dedicated to this extension.
+      </p>
+
+      <div class="field">
+        <label class="label">API Key</label>
+        <div class="api-key-row">
+          <input
+            type="password"
+            class="input"
+            id="api-key"
+            placeholder="AIza..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="btn-toggle-visibility" id="btn-toggle-key" title="Show/Hide API Key">
+            <span id="eye-icon">👁️</span>
+          </button>
+        </div>
+        <div class="field-hint" id="api-key-status">Not configured</div>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn-primary" id="btn-save-key">Save API Key</button>
+        <button class="btn-secondary" id="btn-test-connection">Test Connection</button>
+        <button class="btn-danger" id="btn-delete-key">Delete Key</button>
+      </div>
+
+      <div class="test-result hidden" id="test-result">
+        <span class="test-icon" id="test-icon"></span>
+        <span class="test-message" id="test-message"></span>
+      </div>
+    </section>
+
+    <!-- ─── Model Selection ──────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">Model Selection</h2>
+      <p class="section-desc">
+        All listed models are on the Gemini Free Tier. Limits are per Google Cloud Project per day.
+      </p>
+
+      <div class="field">
+        <label class="label">Gemini Model</label>
+        <select class="input" id="model-select"></select>
+        <div class="field-hint" id="model-hint"></div>
+      </div>
+
+      <div class="model-info-card" id="model-info-card"></div>
+    </section>
+
+    <!-- ─── Translation Settings ──────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">Translation Settings</h2>
+
+      <div class="field">
+        <label class="label">Default Style</label>
+        <select class="input" id="style-select">
+          <option value="natural">Natural – Fluent, easy-to-read Vietnamese</option>
+          <option value="academic">Academic / Professional – Precise, terminology-preserving</option>
+          <option value="literal">Literal (Study Mode) – Close to English structure</option>
+        </select>
+        <div class="field-hint">You can change style per-session in the popup without saving.</div>
+      </div>
+    </section>
+
+    <!-- ─── Cache Management ──────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">Translation Cache</h2>
+      <p class="section-desc">
+        Translations are cached locally to avoid redundant API calls. Cache does not store your API key.
+      </p>
+
+      <div class="cache-stats-card" id="cache-stats">
+        <div class="stat">
+          <span class="stat-value" id="cache-entries">—</span>
+          <span class="stat-label">Cached segments</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="cache-size">—</span>
+          <span class="stat-label">Storage used</span>
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn-secondary" id="btn-refresh-stats">Refresh Stats</button>
+        <button class="btn-danger" id="btn-clear-cache">Clear Cache</button>
+      </div>
+
+      <div class="feedback hidden" id="cache-feedback"></div>
+    </section>
+
+    <!-- ─── About ─────────────────────────────────────────────── -->
+    <section class="section section-about">
+      <h2 class="section-title">About</h2>
+      <div class="about-grid">
+        <span class="about-label">Version</span>
+        <span id="about-version">—</span>
+        <span class="about-label">Prompt Version</span>
+        <span id="about-prompt">—</span>
+      </div>
+      <div class="privacy-notice">
+        <strong>⚠️ Privacy Notice:</strong>
+        This extension sends page content to Google Gemini API for translation.
+        Do not use with confidential or sensitive documents.
+        No data is sent to any service until you click "Translate".
+        Your API key is stored locally on your device only.
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="page-footer">
+      <button class="btn-primary" id="btn-save-all">Save All Settings</button>
+      <span class="save-status hidden" id="save-status">✅ Saved</span>
+    </footer>
+  </div>
+
+  <script src="../scripts/config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
