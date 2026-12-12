@@ -56,6 +56,11 @@ function isYouTube(url) {
   return /(^|\.)(youtube\.com|youtu\.be)$/.test(new URL(url).hostname);
 }
 
+function isX(url) {
+  const u = new URL(url);
+  return /(^|\.)(x|twitter)\.com$/.test(u.hostname) && /^\/[^/]+\/status\/\d+/.test(u.pathname);
+}
+
 function isFacebook(url) {
   const host = new URL(url).hostname;
   return /(^|\.)facebook\.com$/.test(host) || host === "fb.watch";
@@ -234,10 +239,11 @@ async function run() {
       else if (lang && captions.language?.split("-")[0] !== lang) {
         warning = `Không có phụ đề ${lang === "vi" ? "tiếng Việt" : "tiếng Anh"}; đã lấy phụ đề ${captions.language} có sẵn. Nội dung chưa được dịch.`;
       }
-    } else if (url && isFacebook(url)) {
+    } else if (url && (isFacebook(url) || isX(url))) {
       source = url;
-      if (new URL(url).protocol !== "https:") throw new Error("Hãy dùng link Facebook bắt đầu bằng https://.");
-      setStatus("Đang tải audio từ Facebook... Nếu máy chủ đang ngủ, bước này có thể mất thêm khoảng một phút.");
+      const site = isX(url) ? "X" : "Facebook";
+      if (new URL(url).protocol !== "https:") throw new Error(`Hãy dùng link ${site} bắt đầu bằng https://.`);
+      setStatus(`Đang tải audio từ ${site}... Nếu máy chủ đang ngủ, bước này có thể mất thêm khoảng một phút.`);
       const res = await request(`${DOWNLOADER_URL}/audio`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -245,7 +251,7 @@ async function run() {
       }, 420000);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(`Không tải được audio Facebook: ${data.error || `HTTP ${res.status}`}. Hãy thử lại hoặc tải file về rồi chọn file.`);
+        throw new Error(`Không tải được audio ${site}: ${data.error || `HTTP ${res.status}`}. Hãy thử lại hoặc tải file về rồi chọn file.`);
       }
       if (!res.headers.get("content-type")?.includes("audio/")) {
         throw new Error("Máy chủ tải audio chưa sẵn sàng. Hãy thử lại sau một phút.");
@@ -253,7 +259,7 @@ async function run() {
       method = "Whisper (Workers AI)";
       text = await transcribeAudio(await res.arrayBuffer(), lang, progress);
     } else {
-      throw new Error("Hãy dán link YouTube/Facebook hoặc chọn file. Với TikTok, X.com và link khác, hãy tải video hoặc audio về rồi chọn file.");
+      throw new Error("Hãy dán link YouTube, Facebook, X hoặc chọn file. Với TikTok và link khác, hãy tải video hoặc audio về rồi chọn file.");
     }
     activeJob.signal.throwIfAborted();
     if (!text?.trim()) throw new Error("Không nhận được lời nói trong audio. Hãy kiểm tra file và ngôn ngữ đã chọn.");

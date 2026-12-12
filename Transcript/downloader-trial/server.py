@@ -1,4 +1,4 @@
-"""Bounded Facebook audio downloads, without cookies or retained media."""
+"""Bounded Facebook and X audio downloads, without cookies or retained media."""
 
 import hashlib
 import json
@@ -20,6 +20,8 @@ MAX_BYTES = 64 * 1024 * 1024
 ALLOWED_ORIGINS = {"https://transcript-me.pages.dev", os.environ.get("EXTRA_ALLOWED_ORIGIN", "").strip()} - {""}
 FACEBOOK_HOSTS = {"facebook.com", "www.facebook.com", "m.facebook.com",
                   "mbasic.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch"}
+X_HOSTS = {"x.com", "www.x.com", "mobile.x.com",
+           "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 trial_lock = threading.Lock()
 trial_result = None
 
@@ -86,6 +88,19 @@ def is_facebook_url(url):
         return False
 
 
+def is_x_url(url):
+    """Public post links only: https://x.com/<user>/status/<id>."""
+    try:
+        parsed = urlsplit(url)
+        parts = parsed.path.strip("/").split("/")
+        return (isinstance(url, str) and len(url) <= 2048
+                and parsed.scheme == "https" and parsed.hostname in X_HOSTS
+                and parsed.port in (None, 443) and not parsed.username and not parsed.password
+                and len(parts) >= 3 and parts[1] == "status" and parts[2].isdigit())
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
 class FacebookRedirectHandler(HTTPRedirectHandler):
     max_redirections = 5
 
@@ -96,6 +111,8 @@ class FacebookRedirectHandler(HTTPRedirectHandler):
 
 
 def resolve_video_url(url):
+    if is_x_url(url):
+        return url
     # Share links need redirects before the Facebook-specific extractor can match.
     if urlsplit(url).hostname not in {"fb.watch", "www.fb.watch"} and not urlsplit(url).path.startswith("/share/"):
         return url
@@ -115,7 +132,7 @@ def perform_trial(video_url=VIDEO_URL, include_audio=False):
             video_url = resolve_video_url(video_url)
             run_command([
                 sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist",
-                "--no-cache-dir", "--use-extractors", "(?i)facebook.*",
+                "--no-cache-dir", "--use-extractors", "(?i)twitter.*" if is_x_url(video_url) else "(?i)facebook.*",
                 "--no-progress", "--no-warnings", "--socket-timeout", "15",
                 "--retries", "0", "--extractor-retries", "0",
                 "--max-filesize", "32M", "--match-filter", "duration <= 3600",
@@ -249,8 +266,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, OSError):
             self.send_json(400, {"error": "Invalid JSON body"})
             return
-        if not is_facebook_url(url):
-            self.send_json(400, {"error": "Expected a public Facebook HTTPS video link"})
+        if not (is_facebook_url(url) or is_x_url(url)):
+            self.send_json(400, {"error": "Expected a public Facebook or X HTTPS video link"})
             return
         if not trial_lock.acquire(blocking=False):
             self.send_json(409, {"error": "Downloader is busy. Please try again shortly."})
