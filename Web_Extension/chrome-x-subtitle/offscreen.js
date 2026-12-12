@@ -8,6 +8,7 @@ let settings = null;
 let active = false;
 let recognizer = null;
 let whisperNode = null;
+let whisperPaused = false;   // true khi đã chạm giới hạn Whisper trong ngày
 let translator = null;     // đối tượng Translator của Chrome
 let translateChain = Promise.resolve();
 let history = [];          // vài câu tiếng Anh gần nhất, làm ngữ cảnh cho Gemini và Whisper
@@ -190,6 +191,15 @@ async function sendWhisper(samples) {
   let energy = 0;
   for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
   if (Math.sqrt(energy / samples.length) < 0.004) return; // im lặng: không gửi, tiết kiệm hạn mức
+  if (whisperPaused) return;
+  // Hỏi background còn hạn mức trong ngày không (offscreen không dùng được chrome.storage).
+  const quota = await chrome.runtime.sendMessage({ target: 'background', type: 'whisper-use', sec: samples.length / 16000 }).catch(() => null);
+  if (!quota || !quota.allowed) {
+    whisperPaused = true;
+    notice(`Đã dùng hết ${XSUB.WHISPER_DAILY_MIN} phút Whisper miễn phí hôm nay. Phụ đề tạm dừng đến 7 giờ sáng mai (giờ Việt Nam).`);
+    send('engine', { info: { paused: true } });
+    return;
+  }
   const audio = await blobToBase64(encodeWav(samples));
   const prompt = history.slice(-2).join(' ');
   const url = `${XSUB.WHISPER_URL}?lang=en${prompt ? '&prompt=' + encodeURIComponent(prompt) : ''}`;

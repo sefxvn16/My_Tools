@@ -35,7 +35,7 @@ Mỗi tab phải bấm bật riêng: Chrome chỉ cho chụp âm thanh tab sau k
 ## Giới hạn đã biết
 
 - Web Speech API gửi âm thanh lên máy chủ của Google để nhận dạng; Gemini gói miễn phí dùng nội dung gửi lên để cải thiện sản phẩm.
-- Whisper dự phòng dùng chung hạn mức Workers AI miễn phí với Transcript; hết hạn mức thì báo lỗi đến 7 giờ sáng (giờ Hà Nội), không tính tiền nếu tài khoản Cloudflare ở gói Workers Free.
+- Whisper dự phòng dùng chung hạn mức Workers AI miễn phí (khoảng 214 phút/ngày) với Transcript. Extension tự giới hạn 120 phút âm thanh mỗi ngày; chạm mức này thì phụ đề tạm dừng, có thông báo trên video và trong popup, đến 7 giờ sáng hôm sau (giờ Hà Nội). Nhờ vậy không phát sinh tiền kể cả khi tài khoản Cloudflare ở gói trả phí, miễn là trang Transcript không dùng quá khoảng 90 phút còn lại trong ngày. Đổi mức này ở `WHISPER_DAILY_MIN` trong `config.js`.
 - Nhiều người nói chồng tiếng hoặc nhạc nền to sẽ làm nhận dạng sai.
 
 ## Cấu trúc

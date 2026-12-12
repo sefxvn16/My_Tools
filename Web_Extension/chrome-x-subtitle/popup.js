@@ -10,12 +10,19 @@ async function refreshStatus() {
   const s = res && res.session;
   running = !!(s && tab && s.tabId === tab.id);
   if (running) {
-    $('status').textContent = `Đang bật. Nhận dạng: ${s.stt || '?'}. Dịch: ${s.translator || '?'}.`;
+    $('status').textContent = s.paused
+      ? 'Đã tạm dừng: hết phần Whisper miễn phí hôm nay.'
+      : `Đang bật. Nhận dạng: ${s.stt || '?'}. Dịch: ${s.translator || '?'}.`;
     $('toggle').textContent = 'Tắt phụ đề';
   } else {
     $('status').textContent = s ? 'Đang bật ở một tab khác.' : 'Chưa bật. Mở video trên X rồi bấm nút dưới.';
     $('toggle').textContent = 'Bật phụ đề cho tab này';
   }
+}
+
+async function refreshUsage() {
+  const r = await bg('whisper-today');
+  if (r && r.ok) $('usage').textContent = `Whisper dự phòng hôm nay: ${Math.round(r.min)}/${r.limit} phút miễn phí.`;
 }
 
 async function refreshTranslator() {
@@ -90,4 +97,5 @@ $('saveKey').onclick = async () => {
 };
 
 refreshStatus();
+refreshUsage();
 refreshTranslator();

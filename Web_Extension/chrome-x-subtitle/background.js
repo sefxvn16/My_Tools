@@ -60,6 +60,21 @@ async function toTab(msg) {
   if (s) chrome.tabs.sendMessage(s.tabId, msg).catch(() => {});
 }
 
+// Đếm số giây âm thanh đã gửi Whisper trong ngày (theo ngày UTC, trùng lúc Workers AI đặt lại hạn mức).
+async function whisperToday() {
+  const day = new Date().toISOString().slice(0, 10);
+  const { whisperUsage: u } = await chrome.storage.local.get('whisperUsage');
+  return u && u.day === day ? u : { day, sec: 0 };
+}
+
+async function useWhisper(sec) {
+  const u = await whisperToday();
+  if (u.sec + sec > XSUB.WHISPER_DAILY_MIN * 60) return { allowed: false };
+  u.sec += sec;
+  await chrome.storage.local.set({ whisperUsage: u });
+  return { allowed: true };
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.target !== 'background') return;
   const done = (p) => p.then((r) => sendResponse({ ok: true, ...r }), (e) => sendResponse({ ok: false, error: e.message }));
@@ -67,7 +82,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     case 'start': done(start(msg.tabId)); return true;
     case 'stop': done(stop().then(() => ({}))); return true;
     case 'status': done(getSession().then((session) => ({ session }))); return true;
+    case 'whisper-use': done(useWhisper(msg.sec)); return true;
+    case 'whisper-today': done(whisperToday().then((u) => ({ min: u.sec / 60, limit: XSUB.WHISPER_DAILY_MIN }))); return true;
     case 'engine':
+      if (msg.info && msg.info.paused) {
+        getSession().then((s) => s && chrome.action.setBadgeText({ tabId: s.tabId, text: 'MAX' }).catch(() => {}));
+      }
       getSession().then((s) => s && setSession({ ...s, ...msg.info }));
       return;
     case 'caption':
