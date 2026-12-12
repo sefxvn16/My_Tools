@@ -1,3 +1,5 @@
+import { reserveWhisperSeconds } from "../../lib/usage.js";
+
 // Body: base64 of a 16 kHz mono WAV chunk, sent as text so the Worker passes it through without re-encoding.
 export async function onRequestPost({ request, env }) {
   const params = new URL(request.url).searchParams;
@@ -16,8 +18,18 @@ export async function onRequestPost({ request, env }) {
   if (lang) input.language = lang;
   const prompt = params.get("prompt");
   if (prompt) input.initial_prompt = prompt.slice(-200);
+  if (!env.AI) return Response.json({ error: "Website chưa được cấu hình Workers AI (binding AI)" }, { status: 503 });
+  // 16 kHz mono 16-bit WAV: 32,000 bytes per second after the 44-byte header.
+  const bytes = (audio.length * 3) / 4 - (audio.endsWith("==") ? 2 : audio.endsWith("=") ? 1 : 0);
+  const seconds = Math.max(1, Math.ceil((bytes - 44) / 32000));
+  const quota = await reserveWhisperSeconds(env, seconds);
+  if (!quota.ok) {
+    return Response.json(
+      { error: "Đã dùng hết hạn mức chép lời miễn phí hôm nay (khoảng 200 phút âm thanh). Hạn mức mở lại lúc 7 giờ sáng (giờ Việt Nam).", quotaExceeded: true },
+      { status: 429 }
+    );
+  }
   try {
-    if (!env.AI) return Response.json({ error: "Website chưa được cấu hình Workers AI (binding AI)" }, { status: 503 });
     const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", input);
     return Response.json({ text: (result.text || "").trim() });
   } catch (e) {

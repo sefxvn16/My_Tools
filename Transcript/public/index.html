@@ -49,7 +49,10 @@
           </div>
           <div id="link-fields" class="source-fields">
             <label for="url">Link video</label>
-            <input id="url" type="url" inputmode="url" placeholder="Dán link YouTube hoặc Facebook…" aria-describedby="url-hint" autocomplete="off" spellcheck="false">
+            <div class="input-clear">
+              <input id="url" type="url" inputmode="url" placeholder="Dán link YouTube hoặc Facebook…" aria-describedby="url-hint" autocomplete="off" spellcheck="false">
+              <button id="url-clear" class="clear-btn" type="button" aria-label="Xoá link" hidden>Xoá</button>
+            </div>
             <p id="url-hint" class="hint">Hỗ trợ YouTube và Facebook công khai. Nếu Facebook chặn, hãy tải file về rồi chọn file.</p>
           </div>
           <div id="file-fields" class="source-fields hidden">
@@ -105,7 +108,10 @@
           </div>
           <div id="tts-link-fields" class="source-fields hidden">
             <label for="tts-url">Link tài liệu</label>
-            <input id="tts-url" type="url" inputmode="url" placeholder="Dán link Google Drive, OneDrive hoặc link PDF…" aria-describedby="tts-url-hint" autocomplete="off" spellcheck="false">
+            <div class="input-clear">
+              <input id="tts-url" type="url" inputmode="url" placeholder="Dán link Google Drive, OneDrive hoặc link PDF…" aria-describedby="tts-url-hint" autocomplete="off" spellcheck="false">
+              <button id="tts-url-clear" class="clear-btn" type="button" aria-label="Xoá link" hidden>Xoá</button>
+            </div>
             <p id="tts-url-hint" class="hint">Link cần bật chia sẻ “Bất kỳ ai có đường liên kết”.</p>
           </div>
           <div class="field-row">

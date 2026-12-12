@@ -415,7 +415,7 @@ function showFiles(task) {
 }
 
 // ---------- Chạy ----------
-const controls = ["tts-run", "tts-run-selected", "tts-file", "tts-url", "tts-voice", "tts-rate", "tts-merge", "tts-source-file", "tts-source-link", "tts-select-all", "tts-select-none"];
+const controls = ["tts-run", "tts-run-selected", "tts-file", "tts-url", "tts-url-clear", "tts-voice", "tts-rate", "tts-merge", "tts-source-file", "tts-source-link", "tts-select-all", "tts-select-none"];
 
 function setBusy(busy) {
   controls.forEach((id) => { $(id).disabled = busy; });

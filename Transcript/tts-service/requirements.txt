@@ -1,16 +1,16 @@
-# Yêu cầu Python >= 3.11 (dùng asyncio.TaskGroup)
+# Yêu cầu Python >= 3.11 (dùng asyncio.TaskGroup). Phiên bản được ghim để mỗi lần Render build ra cùng kết quả.
 
 # Framework web và máy chủ bất đồng bộ
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-python-multipart>=0.0.9
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
 
 # Text-to-Speech: Azure Speech REST API gọi bằng requests (không cần SDK)
 # Đọc PDF và Word (.docx)
-pypdfium2>=4.30.0
-Pillow>=10.0  # chuyển trang PDF ảnh thành JPEG để OCR
-python-docx>=1.1.0
+pypdfium2==5.15.2
+Pillow==13.0.0  # chuyển trang PDF ảnh thành JPEG để OCR
+python-docx==1.2.0
 
 # Tải tài liệu qua link Google Drive & OneDrive & Direct URL, gọi Azure Speech
-gdown>=5.1.0
-requests>=2.31.0
+gdown==6.5.2
+requests==2.34.2

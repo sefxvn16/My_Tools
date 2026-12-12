@@ -52,8 +52,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
+// Actions that change settings or the cache may only come from the extension's own pages
+// (popup, options), never from a content script running inside a web page.
+const PAGE_ONLY_ACTIONS = new Set(['test_connection', 'save_settings', 'clear_cache', 'get_cache_stats']);
+
 async function handleMessage(message, sender, sendResponse) {
   try {
+    if (sender.id !== chrome.runtime.id || (PAGE_ONLY_ACTIONS.has(message?.action) && sender.tab)) {
+      sendResponse({ success: false, error: 'forbidden' });
+      return;
+    }
     switch (message.action) {
       case 'translate_batch': {
         const settings = await getSettings();
@@ -216,7 +224,10 @@ async function saveSettings(newSettings) {
       ...existing,
       ...newSettings,
       // Never overwrite apiKey with the masked value
-      apiKey: newSettings.apiKey && newSettings.apiKey !== '***configured***' ? newSettings.apiKey : existing.apiKey,
+      // An empty string deletes the key; the masked value keeps the stored one
+      apiKey: typeof newSettings.apiKey === 'string' && newSettings.apiKey !== '***configured***'
+        ? newSettings.apiKey.trim()
+        : existing.apiKey,
     },
   });
 }

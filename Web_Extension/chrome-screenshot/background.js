@@ -112,14 +112,17 @@ async function handleDownload(req, respond) {
   const fileName = `Screenshot_${captureType === 'full' ? 'Full' : 'Area'}_${stamp}.${ext}`;
 
   // 1. Ưu tiên lưu trực tiếp qua File System Access API nếu người dùng đã cấp quyền chọn thư mục
+  let lostFolder = null;
   try {
     const dirHandle = await getHandleFromDB();
+    if (dirHandle) lostFolder = dirHandle.name; // cleared below once the write succeeds
     if (dirHandle) {
       const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
       const writable = await fileHandle.createWritable();
       const bytes = dataUrlToBytes(dataUrl);
       await writable.write(bytes);
       await writable.close();
+      lostFolder = null;
       respond({ success: true, via: 'filesystem', folder: dirHandle.name });
       return;
     }
@@ -142,7 +145,8 @@ async function handleDownload(req, respond) {
     if (chrome.runtime.lastError) {
       respond({ success: false, error: chrome.runtime.lastError.message });
     } else {
-      respond({ success: true, downloadId: id });
+      // folderLost: đã chọn thư mục nhưng không ghi được (thường do Chrome thu lại quyền sau khi khởi động lại)
+      respond({ success: true, downloadId: id, folderLost: lostFolder });
     }
   });
 }

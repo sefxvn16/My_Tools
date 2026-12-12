@@ -80,6 +80,8 @@ document.addEventListener('DOMContentLoaded', () => {
       updateFolderUI(r.folderName);
     } else {
       updateFolderUI('');
+      // Không nhớ thư mục: bỏ thư mục đã chọn ở lần trước để không âm thầm lưu vào đó
+      if (!rememberFolder.checked) clearHandleFromDB();
     }
   });
 
@@ -111,6 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
   rememberFolder.addEventListener('change', () => {
     if (!rememberFolder.checked) {
       chrome.storage.local.remove(['folderName']);
+      chrome.storage.local.set({ rememberFolder: false });
       clearHandleFromDB();
     } else if (currentFolderName) {
       chrome.storage.local.set({ folderName: currentFolderName, rememberFolder: true });

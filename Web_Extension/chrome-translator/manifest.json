@@ -3,15 +3,13 @@
   "name": "Personal EN→VI Translator",
   "short_name": "EN→VI",
   "description": "Translate English web pages to Vietnamese using Gemini AI. Personal use only.",
-  "version": "1.0.0",
-
+  "version": "1.0.1",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
@@ -22,45 +20,24 @@
     },
     "default_title": "EN→VI Translator"
   },
-
   "options_ui": {
     "page": "options/options.html",
     "open_in_tab": true
   },
-  "options_page": "options/options.html",
-
   "background": {
     "service_worker": "scripts/background-sw.js"
   },
-
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": [
-        "scripts/config.js",
-        "scripts/dom-extractor.js",
-        "scripts/content.js"
-      ],
-      "run_at": "document_idle",
-      "match_about_blank": false
-    }
-  ],
-
   "permissions": [
     "storage",
     "contextMenus",
     "activeTab",
     "scripting"
   ],
-
   "host_permissions": [
-    "https://generativelanguage.googleapis.com/*",
-    "<all_urls>"
+    "https://generativelanguage.googleapis.com/*"
   ],
-
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://generativelanguage.googleapis.com;"
   },
-
   "web_accessible_resources": []
 }

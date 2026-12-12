@@ -12,6 +12,10 @@
 (function () {
   'use strict';
 
+  // Injected on demand (toolbar button or context menu); never register twice on one page
+  if (window.__cvtContentLoaded) return;
+  window.__cvtContentLoaded = true;
+
   // ─── State ────────────────────────────────────────────────────────────────
   // Each translation (page or selection) is a session: { extractor, button }
   const _sessions = [];

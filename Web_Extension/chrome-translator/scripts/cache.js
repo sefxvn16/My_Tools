@@ -5,7 +5,10 @@
  * - Key: SHA-256 hash of (sourceText + style + model + promptVersion)
  * - Value: { translatedText, timestamp, model, style }
  * - Storage: chrome.storage.local (no server required)
- * - LRU-like eviction: when storage is full, remove oldest entries
+ * - Expiry: once a day, entries older than MAX_AGE_DAYS are removed and the
+ *   cache is trimmed to MAX_ENTRIES, so it never fills chrome.storage.local
+ *   (10 MB, shared with the settings and the API key)
+ * - LRU-like eviction: when storage is full anyway, remove oldest entries
  *
  * The cache does NOT store API keys or full page content.
  * It stores individual translated text segments only.
@@ -18,6 +21,37 @@ class TranslationCache {
     this._memoryCache = new Map(); // In-memory L1 cache for session
     this._metaLoaded = false;
     this._meta = { entries: [], totalSize: 0 }; // Track entry metadata for eviction
+    this.MAX_AGE_DAYS = 30;
+    this.MAX_ENTRIES = 5000;
+    this.PRUNE_KEY = 'cvt_cache_last_prune'; // outside CACHE_PREFIX on purpose
+  }
+
+  /**
+   * Remove expired entries and keep at most MAX_ENTRIES; runs at most once a day.
+   */
+  async pruneIfDue() {
+    try {
+      const { [this.PRUNE_KEY]: last = 0 } = await chrome.storage.local.get(this.PRUNE_KEY);
+      const now = Date.now();
+      if (now - last < 24 * 3600 * 1000) return;
+      await chrome.storage.local.set({ [this.PRUNE_KEY]: now });
+
+      const allData = await chrome.storage.local.get(null);
+      const entries = Object.entries(allData)
+        .filter(([k]) => k.startsWith(this.CACHE_PREFIX))
+        .map(([k, v]) => ({ key: k, timestamp: v?.timestamp || 0 }))
+        .sort((a, b) => b.timestamp - a.timestamp); // newest first
+      const cutoff = now - this.MAX_AGE_DAYS * 24 * 3600 * 1000;
+      const remove = entries
+        .filter((e, i) => e.timestamp < cutoff || i >= this.MAX_ENTRIES)
+        .map(e => e.key);
+      if (remove.length > 0) {
+        await chrome.storage.local.remove(remove);
+        remove.forEach(k => this._memoryCache.delete(k));
+      }
+    } catch (err) {
+      console.warn('[Cache] Error during prune:', err);
+    }
   }
 
   /**
@@ -186,6 +220,7 @@ class TranslationCache {
 
     if (Object.keys(storageEntries).length === 0) return;
 
+    await this.pruneIfDue();
     try {
       await chrome.storage.local.set(storageEntries);
     } catch (err) {

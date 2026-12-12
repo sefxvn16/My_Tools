@@ -384,7 +384,7 @@
 
   function updateUIForState(state, stats) {
     if (state === 'translated') {
-      setTranslatedState(stats || { applied: stats?.translated || 0, failed: stats?.failed || 0 });
+      setTranslatedState({ applied: stats?.translated || 0, failed: stats?.failed || 0 });
     } else {
       setIdleState();
     }

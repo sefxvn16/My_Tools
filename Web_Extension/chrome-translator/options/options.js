@@ -255,7 +255,7 @@
       const errorMessages = {
         'no_api_key': 'No API key entered. Please paste your key above.',
         'AUTH_ERROR': 'Invalid API key. Please check and re-enter your key from Google AI Studio.',
-        'MODEL_NOT_FOUND': `Model not found or not permitted. Try selecting Gemini 2.0 Flash Lite.`,
+        'MODEL_NOT_FOUND': `Model not found or not permitted. Try the default model (${CONFIG.DEFAULT_MODEL}).`,
         'RATE_LIMITED': 'Rate limited. Key works, but you have reached the quota for now.',
         'NETWORK_ERROR': 'Network error. Could not reach Google Gemini API.',
       };

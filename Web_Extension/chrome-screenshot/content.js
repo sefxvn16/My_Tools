@@ -60,6 +60,12 @@
     return res;
   }
 
+  function savedMessage(dl, downloadedText) {
+    if (dl.via === 'filesystem') return `✅ Đã lưu trực tiếp vào thư mục "${dl.folder}"!`;
+    if (dl.folderLost) return `⚠️ Không ghi được vào thư mục "${dl.folderLost}" (Chrome đã thu lại quyền). Ảnh đã lưu vào Tải xuống; mở extension và chọn lại thư mục.`;
+    return downloadedText;
+  }
+
   function showToast(text) {
     const old = document.getElementById('__sc_toast');
     if (old) old.remove();
@@ -376,8 +382,11 @@
     window.addEventListener('mouseup', onMouseUp, true);
 
     // Tiến hành chụp vùng đã chọn (kể cả vùng kéo dài hơn màn hình)
+    let capturing = false;
     async function executeAreaCapture() {
-      if (rect.w < 10 || rect.h < 10) return;
+      // Enter hoặc bấm nút hai lần không được chụp hai lần
+      if (capturing || rect.w < 10 || rect.h < 10) return;
+      capturing = true;
 
       // Tạm ẩn các lớp UI
       overlay.style.display = 'none';
@@ -410,7 +419,7 @@
 
           const dataUrl = canvasToDataUrl(canvas, options.format);
           const dl = await triggerDownload(dataUrl, options, 'area');
-          showToast(dl.via === 'filesystem' ? `✅ Đã lưu trực tiếp vào thư mục "${dl.folder}"!` : '✅ Đã chụp vùng chọn và tải xuống!');
+          showToast(savedMessage(dl, '✅ Đã chụp vùng chọn và tải xuống!'));
         } else {
           // Vùng chọn kéo dài hơn màn hình: Tự động cuộn và ghép ảnh phần vùng chọn
           showToast('📸 Đang cuộn và chụp vùng chọn kéo dài...');
@@ -458,7 +467,7 @@
 
           const dataUrl = canvasToDataUrl(canvas, options.format);
           const dl = await triggerDownload(dataUrl, options, 'area');
-          showToast(dl.via === 'filesystem' ? `✅ Đã lưu trực tiếp vào thư mục "${dl.folder}"!` : '✅ Đã chụp vùng chọn kéo dài thành công!');
+          showToast(savedMessage(dl, '✅ Đã chụp vùng chọn kéo dài thành công!'));
         }
       } catch (err) {
         console.error('Lỗi chụp vùng chọn:', err);
@@ -604,7 +613,7 @@
       statusTxt.textContent = 'Đang xuất và lưu ảnh...';
       const dataUrl = canvasToDataUrl(canvas, options.format);
       const dl = await triggerDownload(dataUrl, options, 'full');
-      showToast(dl.via === 'filesystem' ? `✅ Đã lưu trực tiếp vào thư mục "${dl.folder}"!` : '✅ Đã chụp toàn trang và tải xuống!');
+      showToast(savedMessage(dl, '✅ Đã chụp toàn trang và tải xuống!'));
     } catch (err) {
       console.error('Lỗi chụp toàn trang:', err);
       showToast('❌ ' + (err.message || err));

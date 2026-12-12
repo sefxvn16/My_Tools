@@ -198,7 +198,7 @@ async function run() {
   const file = sourceMode === "file" ? $("file").files[0] : null;
   const lang = $("lang").value;
   activeJob = new AbortController();
-  for (const id of ["run", "url", "file", "lang", "source-link", "source-file"]) $(id).disabled = true;
+  for (const id of ["run", "url", "url-clear", "file", "lang", "source-link", "source-file"]) $(id).disabled = true;
   $("run").firstChild.textContent = "Đang xử lý…";
   $("cancel").classList.remove("hidden");
   const started = Date.now();
@@ -268,7 +268,7 @@ async function run() {
     setStatus(`${message}${last ? produced ? " Phần đã chép vẫn có thể sao chép và tải về." : " Kết quả bên dưới vẫn thuộc lần trước." : ""}`);
   } finally {
     activeJob = null;
-    for (const id of ["run", "url", "file", "lang", "source-link", "source-file"]) $(id).disabled = false;
+    for (const id of ["run", "url", "url-clear", "file", "lang", "source-link", "source-file"]) $(id).disabled = false;
     $("run").firstChild.textContent = "Tạo transcript";
     if ($("status").dataset.state === "busy") $("status").dataset.state = "idle";
     $("cancel").classList.add("hidden");
@@ -308,3 +308,18 @@ $("copy").addEventListener("click", async () => {
 });
 $("dl-txt").addEventListener("click", () => download("txt"));
 $("dl-md").addEventListener("click", () => download("md"));
+
+// Nút "Xoá" trong ô link: chỉ hiện khi ô có chữ, bấm thì xoá link cũ để dán link mới.
+for (const id of ["url", "tts-url"]) {
+  const input = $(id);
+  const clear = $(`${id}-clear`);
+  if (!input || !clear) continue;
+  const sync = () => { clear.hidden = !input.value; };
+  input.addEventListener("input", sync);
+  clear.addEventListener("click", () => {
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  });
+  sync();
+}

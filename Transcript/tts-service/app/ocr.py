@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Callable, Awaitable, Dict, List, Optional
 
 import requests
+
+from app import quota
 import pypdfium2 as pdfium
 
 logger = logging.getLogger(__name__)
@@ -139,6 +141,7 @@ async def ocr_pdf_pages(
         raise RuntimeError("Máy chủ chưa cấu hình Azure Document Intelligence (AZURE_DOCINTEL_ENDPOINT, AZURE_DOCINTEL_KEY).")
     texts: Dict[int, str] = {}
     for done, index in enumerate(indices, start=1):
+        quota.reserve("ocr", 1)
         jpeg = await asyncio.to_thread(render_page_jpeg, pdf_path, index)
         texts[index] = await ocr_image(jpeg)
         if on_page_done:
