@@ -1,0 +1,33 @@
+#xsub-root {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  left: 10%;
+  width: 80%;
+  bottom: 48px;
+}
+#xsub-root .xsub-line {
+  display: none;
+  max-width: 92%;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font: 600 var(--xsub-size, 22px)/1.35 system-ui, "Segoe UI", Arial, sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+#xsub-root.xsub-on .xsub-line { display: block; }
+#xsub-root .xsub-note {
+  display: none;
+  max-width: 92%;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(13, 148, 136, 0.9);
+  color: #fff;
+  font: 13px/1.4 system-ui, "Segoe UI", Arial, sans-serif;
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Phụ đề Việt</h1>
+  <p id="status">Đang kiểm tra...</p>
+  <button id="toggle" class="primary">Bật phụ đề cho tab này</button>
+
+  <section>
+    <h2>Bộ dịch Anh → Việt</h2>
+    <p id="trStatus">Đang kiểm tra...</p>
+    <button id="download" hidden>Tải bộ dịch của Chrome</button>
+  </section>
+
+  <section>
+    <h2>Cài đặt</h2>
+    <label>Cỡ chữ
+      <select id="fontSize">
+        <option value="18">Nhỏ</option>
+        <option value="22">Vừa</option>
+        <option value="28">To</option>
+        <option value="34">Rất to</option>
+      </select>
+    </label>
+    <label>Nhận dạng giọng nói
+      <select id="stt">
+        <option value="auto">Tự động (Chrome, lỗi thì Whisper)</option>
+        <option value="whisper">Luôn dùng Whisper</option>
+      </select>
+    </label>
+    <label>Khoá Gemini (tuỳ chọn, dự phòng khi máy không có bộ dịch)
+      <input id="geminiKey" type="password" placeholder="Dán khoá từ aistudio.google.com">
+    </label>
+    <button id="saveKey">Lưu khoá</button>
+  </section>
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
