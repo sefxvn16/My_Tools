@@ -1,0 +1,19 @@
+# secrets & local config
+.env
+.dev.vars
+settings.local.json
+
+# environments & caches
+venv/
+.venv/
+__pycache__/
+node_modules/
+.wrangler/
+
+# runtime data
+text_to_speech/pdf_audiobook/storage/
+
+# local-only
+_backup/
+.sandbox/
+_audit/
