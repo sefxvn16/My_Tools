@@ -18,6 +18,8 @@ from xml.sax.saxutils import escape, quoteattr
 
 import requests
 
+from app import quota
+
 logger = logging.getLogger(__name__)
 
 AVAILABLE_VOICES: List[Dict[str, str]] = [
@@ -138,6 +140,7 @@ async def synthesize_speech(
         logger.warning(f"Giọng {voice} không có trong danh sách, dùng {DEFAULT_VOICE}")
         voice = DEFAULT_VOICE
 
+    quota.reserve("tts", len(cleaned_text))
     ssml = build_ssml(cleaned_text, voice, format_rate(rate))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     last_error: Optional[str] = None

@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 from app.downloader import acquire_document_file
 from app.extractor import extract_and_chunk_document, extract_document_sections, chunks_for_text, finalize_ocr_text
-from app import ocr
+from app import ocr, quota
 from app.tts import synthesize_speech, get_available_voices, is_configured, SUPPORTED_RATES
 from app.utils import (
     task_manager,
@@ -86,7 +86,7 @@ async def serve_home():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "tts_configured": is_configured(), "ocr_configured": ocr.is_configured()}
+    return {"status": "ok", "tts_configured": is_configured(), "ocr_configured": ocr.is_configured(), "usage": quota.usage()}
 
 
 @app.get("/api/voices")
@@ -615,6 +615,8 @@ async def get_player_chunk(session_id: str, chunk_idx: int):
         try:
             # shield: client ngắt kết nối không hủy tác vụ dùng chung
             chunk_info = await asyncio.shield(_schedule_chunk(session_id, chunk_idx))
+        except quota.QuotaExceeded as e:
+            raise HTTPException(status_code=429, detail=str(e))
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Không thể xử lý đoạn {chunk_idx}: {e}")
 

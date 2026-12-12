@@ -21,6 +21,7 @@ from fastapi import UploadFile, HTTPException
 logger = logging.getLogger(__name__)
 
 MAX_FILE_BYTES = 50 * 1024 * 1024  # 50 MB
+MAX_UNZIPPED_BYTES = 200 * 1024 * 1024  # tổng dung lượng giải nén tối đa của file .docx
 MAX_REDIRECTS = 5
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -123,6 +124,9 @@ def detect_document_suffix(path: Path) -> Optional[str]:
     if header.startswith(b"PK\x03\x04"):
         try:
             with zipfile.ZipFile(path) as z:
+                # Chặn "bom zip": file .docx nhỏ nhưng giải nén ra rất lớn làm tràn bộ nhớ máy chủ
+                if sum(info.file_size for info in z.infolist()) > MAX_UNZIPPED_BYTES:
+                    return None
                 if "word/document.xml" in z.namelist():
                     return ".docx"
         except zipfile.BadZipFile:

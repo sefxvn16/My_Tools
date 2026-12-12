@@ -1,0 +1,9 @@
+# Security headers for every page of the site (Cloudflare Pages).
+# The CSP lists every outside address the page talks to: Gemini (key stays in the browser),
+# the Render downloader and the Render TTS service (127.0.0.1:8000 when testing locally).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https://transcript-tts-6rig.onrender.com http://127.0.0.1:8000; connect-src 'self' https://generativelanguage.googleapis.com https://transcript-downloader-trial-2vfl.onrender.com https://transcript-tts-6rig.onrender.com http://127.0.0.1:8000; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
