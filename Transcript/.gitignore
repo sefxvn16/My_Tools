@@ -1,0 +1,7 @@
+.wrangler/
+node_modules/
+.dev.vars
+_backup/
+.claude/settings.local.json
+__pycache__/
+.env
