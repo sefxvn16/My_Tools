@@ -124,20 +124,39 @@ def resolve_video_url(url):
     return resolved
 
 
+def ytdlp_args(video_url, extra=()):
+    return [
+        sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist",
+        "--no-cache-dir", "--use-extractors", "(?i)twitter.*" if is_x_url(video_url) else "(?i)facebook.*",
+        "--no-progress", "--no-warnings", "--socket-timeout", "15",
+        "--retries", "0", "--extractor-retries", "0",
+        "--max-filesize", "32M", "--match-filter", "duration <= 3600",
+        *extra,
+        "-f", "bestaudio/best", "-o", "source.%(ext)s", video_url,
+    ]
+
+
+def download_source(video_url, directory):
+    try:
+        run_command(ytdlp_args(video_url), directory, 150)
+    except RuntimeError as error:
+        # X sometimes refuses its default anonymous API for a post (HTTP 403).
+        # Try once more through X's public embed (syndication) endpoint.
+        if not is_x_url(video_url) or "HTTP 403" not in str(error):
+            raise
+        for leftover in Path(directory).iterdir():
+            if leftover.is_file():
+                leftover.unlink()
+        run_command(ytdlp_args(video_url, ("--extractor-args", "twitter:api=syndication")), directory, 150)
+
+
 def perform_trial(video_url=VIDEO_URL, include_audio=False):
     started = time.monotonic()
     stage = "download"
     try:
         with tempfile.TemporaryDirectory(prefix="transcript-trial-") as directory:
             video_url = resolve_video_url(video_url)
-            run_command([
-                sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist",
-                "--no-cache-dir", "--use-extractors", "(?i)twitter.*" if is_x_url(video_url) else "(?i)facebook.*",
-                "--no-progress", "--no-warnings", "--socket-timeout", "15",
-                "--retries", "0", "--extractor-retries", "0",
-                "--max-filesize", "32M", "--match-filter", "duration <= 3600",
-                "-f", "bestaudio/best", "-o", "source.%(ext)s", video_url,
-            ], directory, 150)
+            download_source(video_url, directory)
             sources = [p for p in Path(directory).glob("source.*") if p.suffix not in {".part", ".ytdl"}]
             if len(sources) != 1 or not sources[0].stat().st_size:
                 raise RuntimeError("Downloader did not produce a complete media file")
