@@ -191,3 +191,21 @@ input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; op
   .site-footer { flex-wrap: wrap; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; } }
+
+/* Đọc từ trang bất kỳ và danh sách tài liệu đã nghe */
+.page-start { margin: 16px 0 4px; padding: 14px; border: 1px solid var(--line); border-radius: 11px; background: #f8fbf9; }
+.resume-note { margin: 0 0 12px; font-weight: 600; color: var(--accent-dark); overflow-wrap: anywhere; }
+.page-start-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.page-field { flex: 0 1 9rem; min-width: 7.5rem; }
+.page-field input { width: 100%; min-height: 48px; border: 1px solid #d7e1db; border-radius: 9px; background: #fff; color: var(--ink); padding: 11px 12px; font-size: 1rem; }
+.page-start-row .primary { flex: 1 1 12rem; min-height: 48px; }
+.recent { width: 100%; max-width: 420px; margin-top: 28px; text-align: left; }
+.recent-title { font-weight: 650; color: var(--ink) !important; margin: 0 0 8px !important; }
+.recent-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.recent-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.recent-list button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-dark); font-weight: 600; text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
+.recent-name { font-weight: 600; overflow-wrap: anywhere; }
+.recent-meta { color: var(--muted); font-size: .875rem; }
+.sync-note { margin-top: 16px; font-size: .875rem; }
+.sync-note:empty { display: none; }
+.sync-note a { color: var(--accent-dark); }

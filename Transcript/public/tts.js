@@ -6,6 +6,8 @@ const TTS_API = ["localhost", "127.0.0.1"].includes(location.hostname)
 const MONTHLY_FREE_CHARS = 500000; // Azure Speech Free F0
 const MONTHLY_FREE_OCR_PAGES = 500; // Azure Document Intelligence Free F0
 
+import * as progress from "./reading-progress.js";
+
 const $ = (id) => document.getElementById(id);
 
 // ---------- Chuyển giữa Transcript và Text to Speech (theo #hash để mở lại đúng tab) ----------
@@ -26,7 +28,8 @@ showView();
 let sourceMode = "file";
 let job = null; // AbortController của lần chạy hiện tại
 let doc = null; // kết quả /api/document của nguồn đang chọn
-const player = { sessionId: null, chunks: [], index: 0, token: 0, title: "" };
+let source = null; // { id, name, url } của tài liệu đang xem: khóa để nhớ trang đang đọc
+const player = { sessionId: null, chunks: [], index: 0, token: 0, title: "", source: null };
 const audio = new Audio();
 audio.preload = "auto";
 
@@ -70,6 +73,7 @@ function showPanel(which) {
 // Đổi file/link thì phải xem lại mục lục
 function resetDocument() {
   doc = null;
+  source = null;
   audio.pause();
   player.token++;
   showPanel("empty");
@@ -175,6 +179,7 @@ function renderSections() {
     li.append(label);
     list.append(li);
   });
+  renderPageStart();
   showPanel("sections");
   updateSelection();
 }
@@ -214,7 +219,14 @@ document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("clic
 
 async function analyze() {
   setStatus("Đang đọc tài liệu và chia theo chương...");
-  doc = await api("/api/document", { method: "POST", body: sourceForm() }, 300000);
+  const file = sourceMode === "file" ? $("tts-file").files[0] : null;
+  const url = sourceMode === "link" ? $("tts-url").value.trim() : null;
+  const [result, id] = await Promise.all([
+    api("/api/document", { method: "POST", body: sourceForm() }, 300000),
+    (file ? progress.fileId(file) : progress.linkId(url)).catch(() => null),
+  ]);
+  doc = result;
+  source = id ? { id, name: file ? file.name : doc.title, url } : null;
   renderSections();
   updateRunLabel();
   setStatus(`Đã chia thành ${doc.sections.length} phần. Chọn phần muốn nghe rồi bấm ${outputMode() === "mp3" ? "Tạo file MP3" : "Bắt đầu đọc"}.`, "idle");
@@ -240,10 +252,11 @@ async function runOcr(ids) {
   }
 }
 
-function selectionForm() {
+function selectionForm(startPage) {
   const ids = selectedIds();
   if (!ids.length) throw new Error("Hãy chọn ít nhất một phần để nghe.");
   const form = new FormData();
+  if (startPage) form.append("start_page", String(startPage));
   form.append("doc_id", doc.doc_id);
   form.append("section_ids", ids.join(","));
   form.append("voice", $("tts-voice").value);
@@ -268,7 +281,8 @@ function renderChunkList() {
 
 function markActiveChunk() {
   [...$("tts-chunks").children].forEach((li, i) => li.toggleAttribute("data-active", i === player.index));
-  $("tts-now").textContent = `Đoạn ${player.index + 1} / ${player.chunks.length}`;
+  const page = player.chunks[player.index]?.page;
+  $("tts-now").textContent = `Đoạn ${player.index + 1} / ${player.chunks.length}${page ? ` · trang ${page}` : ""}`;
 }
 
 function prefetch(index) {
@@ -326,10 +340,12 @@ if ("mediaSession" in navigator) {
 }
 
 audio.addEventListener("play", () => {
+  recordPage(false);
   $("tts-play-icon").setAttribute("href", "#i-pause");
   $("tts-play").setAttribute("aria-label", "Tạm dừng");
 });
 audio.addEventListener("pause", () => {
+  recordPage(true);
   $("tts-play-icon").setAttribute("href", "#i-play");
   $("tts-play").setAttribute("aria-label", "Phát");
 });
@@ -364,7 +380,8 @@ $("tts-progress").addEventListener("keydown", (e) => {
 async function startStream(form) {
   setStatus("Đang chuẩn bị phần đã chọn...");
   const data = await api("/api/player/init", { method: "POST", body: form }, 300000);
-  Object.assign(player, { sessionId: data.session_id, chunks: data.chunks, index: 0, title: data.title });
+  Object.assign(player, { sessionId: data.session_id, chunks: data.chunks, index: 0, title: data.title,
+    source: source && doc.total_pages ? { ...source, pages: doc.total_pages } : null });
   $("tts-book").textContent = player.title;
   renderChunkList();
   showPanel("player");
@@ -415,7 +432,7 @@ function showFiles(task) {
 }
 
 // ---------- Chạy ----------
-const controls = ["tts-run", "tts-run-selected", "tts-file", "tts-url", "tts-url-clear", "tts-voice", "tts-rate", "tts-merge", "tts-source-file", "tts-source-link", "tts-select-all", "tts-select-none"];
+const controls = ["tts-run", "tts-run-selected", "tts-start-page", "tts-start-from-page", "tts-file", "tts-url", "tts-url-clear", "tts-voice", "tts-rate", "tts-merge", "tts-source-file", "tts-source-link", "tts-select-all", "tts-select-none"];
 
 function setBusy(busy) {
   controls.forEach((id) => { $(id).disabled = busy; });
@@ -423,11 +440,12 @@ function setBusy(busy) {
   $("tts-cancel").classList.toggle("hidden", !busy);
 }
 
-async function run() {
+// startPage: nghe từ trang này (luôn là Nghe ngay, kể cả khi đang chọn Tải MP3)
+async function run({ startPage = null } = {}) {
   if (job) return;
   let form = null;
   try {
-    form = doc ? selectionForm() : sourceForm();
+    form = doc ? selectionForm(startPage) : sourceForm();
   } catch (e) {
     return setStatus(`Lỗi: ${e.message}`);
   }
@@ -443,7 +461,7 @@ async function run() {
       const ids = selectedIds();
       const pending = doc.sections.filter((s) => ids.includes(s.id) && needsOcr(s)).map((s) => s.id);
       if (pending.length) await runOcr(pending);
-      if (outputMode() === "mp3") await startMp3(form);
+      if (outputMode() === "mp3" && !startPage) await startMp3(form);
       else await startStream(form);
     }
   } catch (e) {
@@ -454,8 +472,8 @@ async function run() {
   }
 }
 
-$("tts-run").addEventListener("click", run);
-$("tts-run-selected").addEventListener("click", run); // nút ngay dưới danh sách phần, đỡ phải cuộn lên trên điện thoại
+$("tts-run").addEventListener("click", () => run());
+$("tts-run-selected").addEventListener("click", () => run()); // nút ngay dưới danh sách phần, đỡ phải cuộn lên trên điện thoại
 $("tts-cancel").addEventListener("click", () => job?.abort());
 $("tts-source-file").addEventListener("click", () => selectSource("file"));
 $("tts-source-link").addEventListener("click", () => selectSource("link"));
@@ -466,3 +484,118 @@ $("tts-file").addEventListener("change", () => {
 });
 $("tts-url").addEventListener("input", () => { if (doc) resetDocument(); });
 updateRunLabel();
+
+// ---------- Đọc từ trang bất kỳ, nhớ trang đang đọc ----------
+// Ghi trang của đoạn đang phát; `now` (tạm dừng, dừng) thì đồng bộ ngay lên máy chủ.
+function recordPage(now) {
+  const page = player.chunks[player.index]?.page;
+  if (!player.source || !page) return;
+  const { id, name, url, pages } = player.source;
+  progress.record(id, { name, page, pages, url }, now);
+}
+
+const formatDate = (ms) => new Date(ms).toLocaleDateString("vi-VN", { day: "numeric", month: "numeric", year: "numeric" });
+
+function updateStartButton() {
+  const saved = source && progress.get(source.id);
+  const value = Number($("tts-start-page").value);
+  $("tts-start-from-page").firstChild.textContent = saved && value === saved.page
+    ? `Đọc tiếp từ trang ${saved.page}` : "Nghe từ trang này";
+}
+
+function renderPageStart() {
+  const box = $("tts-page-start");
+  box.classList.toggle("hidden", !doc.total_pages);
+  if (!doc.total_pages) return;
+  const input = $("tts-start-page");
+  input.max = String(doc.total_pages);
+  const saved = source && progress.get(source.id);
+  const note = $("tts-resume-note");
+  note.classList.toggle("hidden", !saved);
+  if (saved) {
+    note.textContent = `Lần trước dừng ở trang ${saved.page}/${saved.pages || doc.total_pages} · ${formatDate(saved.updatedAt)}`;
+    input.value = String(Math.min(saved.page, doc.total_pages));
+  } else {
+    input.value = "";
+  }
+  updateStartButton();
+}
+
+// Phần chứa trang `page` (đếm từ 1); trang không có chữ thì lấy phần ngay sau.
+function sectionForPage(page) {
+  const i = page - 1;
+  const withPages = doc.sections.filter((s) => s.page_start != null);
+  return withPages.find((s) => s.page_start <= i && i < s.page_end) || withPages.find((s) => s.page_start >= i);
+}
+
+function startFromPage() {
+  if (job || !doc) return;
+  const page = Number($("tts-start-page").value);
+  if (!Number.isInteger(page) || page < 1 || page > doc.total_pages) {
+    return setStatus(`Lỗi: hãy nhập số trang từ 1 đến ${doc.total_pages}.`);
+  }
+  const first = sectionForPage(page);
+  if (!first) return setStatus(`Lỗi: trang ${page} trở đi không có chữ để đọc.`);
+  // PDF có chữ: chọn từ phần chứa trang đó đến hết sách; chỉ đoạn thực sự phát mới tốn hạn mức đọc.
+  // PDF ảnh scan: chỉ chọn phần chứa trang đó, vì mỗi phần được chọn đều phải nhận dạng chữ (tốn hạn mức OCR).
+  const ids = new Set(doc.needs_ocr ? [first.id] : doc.sections.filter((s) => s.id >= first.id).map((s) => s.id));
+  document.querySelectorAll("#tts-section-list input").forEach((c) => { c.checked = ids.has(Number(c.value)); });
+  updateSelection();
+  run({ startPage: page });
+}
+
+$("tts-start-from-page").addEventListener("click", startFromPage);
+$("tts-start-page").addEventListener("input", updateStartButton);
+$("tts-start-page").addEventListener("keydown", (e) => { if (e.key === "Enter") startFromPage(); });
+
+// Danh sách tài liệu đã nghe (hiện khi chưa chọn tài liệu)
+function renderRecent() {
+  const items = progress.recent();
+  $("tts-recent").classList.toggle("hidden", !items.length);
+  const list = $("tts-recent-list");
+  list.replaceChildren();
+  for (const item of items) {
+    const li = document.createElement("li");
+    let name;
+    if (item.url) {
+      name = document.createElement("button"); // tài liệu từ link: bấm để điền lại link
+      name.type = "button";
+      name.addEventListener("click", () => {
+        if (job) return;
+        selectSource("link");
+        $("tts-url").value = item.url;
+        $("tts-url").dispatchEvent(new Event("input"));
+        $("tts-url").focus();
+      });
+    } else {
+      name = document.createElement("span");
+      name.className = "recent-name";
+    }
+    name.textContent = item.name || "Tài liệu";
+    const meta = document.createElement("span");
+    meta.className = "recent-meta";
+    meta.textContent = `Dừng ở trang ${item.page}${item.pages ? `/${item.pages}` : ""} · ${formatDate(item.updatedAt)}`;
+    li.append(name, meta);
+    list.append(li);
+  }
+}
+
+function setSyncNote(error) {
+  const note = $("tts-sync-note");
+  note.replaceChildren();
+  if (progress.syncEnabled() && !error) return;
+  note.append(error ? `Chưa đồng bộ được trang đang đọc: ${error} ` : "Trang đang đọc mới chỉ lưu trên máy này. ");
+  const a = document.createElement("a");
+  a.href = "/key.html";
+  a.textContent = error ? "Kiểm tra mã đồng bộ" : "Bật đồng bộ nhiều máy";
+  note.append(a);
+}
+
+progress.onChange(() => {
+  renderRecent();
+  const typing = document.activeElement === $("tts-start-page");
+  if (doc && !$("tts-sections").classList.contains("hidden") && !job && !typing) renderPageStart();
+});
+renderRecent();
+setSyncNote();
+progress.pull().then((r) => setSyncNote(r.ok || !progress.syncEnabled() ? null : r.error));

@@ -138,10 +138,22 @@
             <h3>Tài liệu của bạn, ở dạng giọng nói.</h3>
             <p>Thêm file hoặc link rồi chọn <strong>Xem mục lục.</strong><br>Tài liệu được chia theo chương để bạn chọn phần muốn nghe.</p>
             <div class="empty-formats"><span>PDF</span><span>Word</span><span>MP3</span></div>
+            <div id="tts-recent" class="recent hidden">
+              <p class="recent-title">Đã nghe gần đây</p>
+              <ul id="tts-recent-list" class="recent-list"></ul>
+            </div>
+            <p id="tts-sync-note" class="hint sync-note"></p>
           </div>
           <div id="tts-sections" class="hidden">
             <p id="tts-doc-title" class="book-title"></p>
             <p id="tts-doc-note" class="hint"></p>
+            <div id="tts-page-start" class="page-start hidden">
+              <p id="tts-resume-note" class="resume-note hidden"></p>
+              <div class="page-start-row">
+                <div class="page-field"><label for="tts-start-page">Bắt đầu từ trang</label><input id="tts-start-page" type="number" min="1" step="1" inputmode="numeric"></div>
+                <button id="tts-start-from-page" class="primary" type="button">Nghe từ trang này<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              </div>
+            </div>
             <div class="section-tools"><button id="tts-select-all" type="button">Chọn tất cả</button><button id="tts-select-none" type="button">Bỏ chọn</button></div>
             <ol id="tts-section-list" class="section-list"></ol>
             <p id="tts-selection" class="selection-summary" aria-live="polite"></p>

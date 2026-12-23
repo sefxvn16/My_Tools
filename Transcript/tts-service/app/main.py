@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.downloader import acquire_document_file
-from app.extractor import extract_and_chunk_document, extract_document_sections, chunks_for_text, finalize_ocr_text
+from app.extractor import extract_and_chunk_document, extract_document_sections, chunks_for_text, finalize_ocr_pages, assign_pages
 from app import ocr, quota
 from app.tts import synthesize_speech, get_available_voices, is_configured, SUPPORTED_RATES
 from app.utils import (
@@ -191,7 +191,7 @@ async def analyze_document(
         "ocr_available": ocr.is_configured(),
         "total_pages": doc["total_pages"],
         "total_characters": doc["total_characters"],
-        "sections": [{k: v for k, v in sec.items() if k != "text"} for sec in doc["sections"]],
+        "sections": [{k: v for k, v in sec.items() if k not in ("text", "page_weights")} for sec in doc["sections"]],
     }
 
 
@@ -215,8 +215,11 @@ def _pick_sections(doc: dict, section_ids: Optional[str]) -> List[dict]:
     return sections
 
 
-def _selected_text(doc_id: str, section_ids: Optional[str]) -> Tuple[str, str]:
-    """Trả về (tiêu đề, văn bản) của các phần đã chọn; section_ids dạng "0,3,4", rỗng = cả tài liệu."""
+def _selected_text(doc_id: str, section_ids: Optional[str]) -> Tuple[str, str, Optional[list]]:
+    """
+    Trả về (tiêu đề, văn bản, page_weights) của các phần đã chọn; section_ids dạng "0,3,4", rỗng = cả tài liệu.
+    page_weights là None khi tài liệu không chia theo trang (Word).
+    """
     doc = _get_document(doc_id)
     sections = _pick_sections(doc, section_ids)
     if any(sec["text"] is None for sec in sections):
@@ -229,7 +232,11 @@ def _selected_text(doc_id: str, section_ids: Optional[str]) -> Tuple[str, str]:
         title = f"{doc['title']} - {len(sections)} phần"
     else:
         title = doc["title"]
-    return title, "\n\n".join(sec["text"] for sec in sections if sec["text"])
+    chosen = [sec for sec in sections if sec["text"]]
+    weights = None
+    if all(sec.get("page_weights") for sec in chosen):
+        weights = [w for sec in chosen for w in sec["page_weights"]]
+    return title, "\n\n".join(sec["text"] for sec in chosen), weights
 
 
 async def _run_ocr(task_id: str, doc_id: str, section_ids: List[int]) -> None:
@@ -247,8 +254,10 @@ async def _run_ocr(task_id: str, doc_id: str, section_ids: List[int]) -> None:
 
         doc["ocr_pages"].update(await ocr.ocr_pdf_pages(doc["path"], pages, on_page_done))
         for sec in sections:
-            text = finalize_ocr_text([doc["ocr_pages"].get(i, "") for i in range(sec["page_start"], sec["page_end"])])
+            text, weights = finalize_ocr_pages(
+                [doc["ocr_pages"].get(i, "") for i in range(sec["page_start"], sec["page_end"])], sec["page_start"])
             sec["text"] = text
+            sec["page_weights"] = weights
             sec["char_count"] = len(text)
             sec["estimated_seconds"] = sum(c["estimated_seconds"] for c in chunks_for_text(text)["chunks"]) if text else 0
         await task_manager.update_task(
@@ -281,13 +290,38 @@ async def start_ocr(doc_id: str, background_tasks: BackgroundTasks, section_ids:
     return {"task_id": task_id, "pages": pages}
 
 
-async def _resolve_source(doc_id, section_ids, file, url) -> Tuple[str, Optional[str], Optional[Path]]:
-    """(tiêu đề, văn bản đã chọn | None, file tài liệu | None): ưu tiên doc_id, nếu không thì nhận file/link như cũ."""
+async def _resolve_source(doc_id, section_ids, file, url) -> Tuple[str, Optional[str], Optional[Path], Optional[list]]:
+    """
+    (tiêu đề, văn bản đã chọn | None, file tài liệu | None, page_weights | None):
+    ưu tiên doc_id, nếu không thì nhận file/link như cũ.
+    """
     if doc_id:
-        title, text = _selected_text(doc_id, section_ids)
-        return title, text, None
+        title, text, weights = _selected_text(doc_id, section_ids)
+        return title, text, None, weights
     doc_path = await acquire_document_file(file, url, UPLOAD_DIR)
-    return _display_title(doc_path.stem), None, doc_path
+    return _display_title(doc_path.stem), None, doc_path, None
+
+
+def _start_from_page(chunks: List[dict], weights: Optional[list], start_page: Optional[int]) -> List[dict]:
+    """
+    Gắn số trang cho từng đoạn; nếu có start_page (đếm từ 1) thì bỏ các đoạn kết thúc trước trang đó.
+    Đoạn đầu tiên giữ lại có thể bắt đầu ở cuối trang trước, để không cắt ngang câu.
+    """
+    if weights:
+        assign_pages(chunks, weights)
+    if not start_page:
+        return chunks
+    if not weights:
+        raise HTTPException(status_code=400, detail="Tài liệu này không chia theo trang nên không chọn được trang bắt đầu.")
+    kept = [c for c in chunks if c["page_end"] >= start_page]
+    if not kept:
+        raise HTTPException(status_code=400, detail=f"Phần đã chọn không có trang {start_page} trở đi.")
+    for i, c in enumerate(kept):
+        c["id"] = i
+        # Đoạn đầu có thể bắt đầu ở cuối trang trước; vẫn ghi là trang đã chọn để lần sau
+        # "đọc tiếp" không lùi dần về trước.
+        c["page"] = max(c["page"], start_page)
+    return kept
 
 
 def _safe_filename(title: str) -> str:
@@ -440,7 +474,7 @@ async def start_offline_conversion(
     """
     _require_tts()
     await asyncio.to_thread(_cleanup_storage)
-    original_title, text, doc_path = await _resolve_source(doc_id, section_ids, file, url)
+    original_title, text, doc_path, _ = await _resolve_source(doc_id, section_ids, file, url)
 
     task_id = uuid.uuid4().hex[:12]
 
@@ -547,17 +581,19 @@ async def init_player_session(
     voice: str = Form("vi-VN-HoaiMyNeural"),
     rate: str = Form("+0%"),
     doc_id: Optional[str] = Form(None),
-    section_ids: Optional[str] = Form(None)
+    section_ids: Optional[str] = Form(None),
+    start_page: Optional[int] = Form(None)
 ):
     """
     Khởi tạo phiên đọc trực tuyến cho Chế độ 2:
+    - start_page (đếm từ 1): bắt đầu đọc từ trang này trong các phần đã chọn
     - Nguồn: các phần đã chọn (doc_id + section_ids) hoặc file/link (cả tài liệu)
     - Lập tức tiền xử lý Đoạn 1 và Đoạn 2 trong nền
     - Trả về danh sách tóm tắt tất cả các đoạn để hiển thị lên Player
     """
     _require_tts()
     await asyncio.to_thread(_cleanup_storage)
-    title, text, doc_path = await _resolve_source(doc_id, section_ids, file, url)
+    title, text, doc_path, weights = await _resolve_source(doc_id, section_ids, file, url)
 
     try:
         if text is not None:
@@ -570,6 +606,7 @@ async def init_player_session(
     chunks = extracted["chunks"]
     if not chunks:
         raise HTTPException(status_code=400, detail="Tài liệu không có nội dung văn bản.")
+    chunks = _start_from_page(chunks, weights, start_page)
 
     session_id = uuid.uuid4().hex[:12]
 
@@ -598,7 +635,8 @@ async def init_player_session(
                 "char_count": c["char_count"],
                 "word_count": c["word_count"],
                 "estimated_seconds": c["estimated_seconds"],
-                "preview": c["preview"]
+                "preview": c["preview"],
+                "page": c.get("page")
             }
             for c in session["chunks"]
         ]

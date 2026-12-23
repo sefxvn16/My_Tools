@@ -360,8 +360,59 @@ def _image_pdf_sections(page_count: int, bookmarks: List[tuple]) -> List[Dict[st
 
 def finalize_ocr_text(page_texts: List[str]) -> str:
     """Làm sạch chữ OCR của các trang trong một phần (bỏ header/footer/số trang lặp, nối dòng)."""
+    return finalize_ocr_pages(page_texts, 0)[0]
+
+
+def finalize_ocr_pages(page_texts: List[str], first_page: int):
+    """Như finalize_ocr_text, kèm page_weights để biết mỗi đoạn đọc nằm ở trang nào."""
     pages = remove_repetitive_headers_and_footers([clean_page_text(t) for t in page_texts])
-    return normalize_full_text("\n\n".join(p for p in pages if p.strip()))
+    text = normalize_full_text("\n\n".join(p for p in pages if p.strip()))
+    return text, page_weights(pages, first_page)
+
+
+def _visible_len(text: str) -> int:
+    return len(_WHITESPACE_RE.sub("", text))
+
+
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def page_weights(pages: List[str], first_page: int) -> List[List[int]]:
+    """
+    [[chỉ số trang, số ký tự không phải khoảng trắng]] cho từng trang.
+    Làm sạch, nối dòng và chia đoạn chỉ thêm/bớt khoảng trắng, nên đếm ký tự không phải
+    khoảng trắng là cách dò lại một đoạn đọc bắt đầu ở trang nào.
+    """
+    return [[first_page + i, _visible_len(p)] for i, p in enumerate(pages)]
+
+
+def assign_pages(chunks: List[Dict[str, Any]], weights: List[List[int]]) -> None:
+    """Gắn "page" (trang bắt đầu, đếm từ 1) và "page_end" (trang kết thúc) cho từng đoạn."""
+    pages = [p for p, w in weights if w > 0]
+    if not pages:
+        return
+    bounds, total = [], 0  # bounds[i]: vị trí ký tự cuối (không tính) của trang pages[i]
+    for p, w in weights:
+        if w > 0:
+            total += w
+            bounds.append(total)
+
+    def page_at(offset: int) -> int:
+        lo, hi = 0, len(bounds) - 1
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if bounds[mid] > offset:
+                hi = mid
+            else:
+                lo = mid + 1
+        return pages[lo] + 1
+
+    pos = 0
+    for c in chunks:
+        n = _visible_len(c["text"])
+        c["page"] = page_at(pos)
+        c["page_end"] = page_at(pos + max(n, 1) - 1)
+        pos += n
 
 
 def _docx_blocks(docx_path: Path):
@@ -483,14 +534,18 @@ def _finalize_sections(units: List[str], spans: List[Dict[str, Any]], unit_label
         if not s["text"]:
             continue
         chunks = create_chunks_from_text(s["text"])
-        result.append({
+        item = {
             "id": len(result),
             "title": s["title"],
             "pages": f"{s['start'] + 1}–{s['end']}" if unit_label == "trang" else None,
             "char_count": len(s["text"]),
             "estimated_seconds": sum(c["estimated_seconds"] for c in chunks),
             "text": s["text"],
-        })
+        }
+        if unit_label == "trang":
+            item.update(page_start=s["start"], page_end=s["end"],
+                        page_weights=page_weights(units[s["start"]:s["end"]], s["start"]))
+        result.append(item)
     return result
 
 

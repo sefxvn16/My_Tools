@@ -183,7 +183,8 @@ class StreamSessionManager:
                         "char_count": c["char_count"],
                         "word_count": c["word_count"],
                         "estimated_seconds": c["estimated_seconds"],
-                        "preview": c["preview"]
+                        "preview": c["preview"],
+                        "page": c.get("page")
                     }
                     for c in chunks
                 ],
