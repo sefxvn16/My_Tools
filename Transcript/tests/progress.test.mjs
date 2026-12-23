@@ -11,18 +11,21 @@ const kv = () => {
   return { get: async (k) => data.get(k) ?? null, put: async (k, v) => { writes++; data.set(k, v); }, writes: () => writes };
 };
 const req = (method, key, body) => new Request("https://kit.example/api/progress", {
-  method, headers: { "x-sync-key": key, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
+  method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
 });
 
-test("refuses without binding or with the wrong key", async () => {
-  assert.equal((await onRequestGet({ request: req("GET", "a"), env: {} })).status, 503);
-  const env = { READING: kv(), READING_SYNC_KEY: "secret" };
-  assert.equal((await onRequestGet({ request: req("GET", "wrong"), env })).status, 401);
-  assert.equal((await onRequestGet({ request: req("GET", ""), env })).status, 401);
+test("refuses without the KV binding, and too many entries at once", async () => {
+  assert.equal((await onRequestGet({ request: req("GET"), env: {} })).status, 503);
+  const env = { READING: kv() };
+  const many = {};
+  for (let i = 0; i < 21; i++) many[`f:${i.toString(16).padStart(64, "0")}`] = { page: 1, updatedAt: 1 };
+  assert.equal((await onRequestPost({ request: req("POST", null, { items: many }), env })).status, 413);
+  assert.equal((await onRequestPost({ request: req("POST", null, { items: { x: 1 } }), env })).status, 200);
+  assert.equal(env.READING.writes(), 0);
 });
 
 test("saves, merges by newest and reads back across devices", async () => {
-  const env = { READING: kv(), READING_SYNC_KEY: "secret" };
+  const env = { READING: kv() };
   let res = await onRequestPost({ request: req("POST", "secret", { items: { [id("a")]: { name: "Sách.pdf", page: 12, pages: 300, updatedAt: 2000 } } }), env });
   assert.equal(res.status, 200);
   // Máy khác gửi bản cũ hơn: không lùi trang

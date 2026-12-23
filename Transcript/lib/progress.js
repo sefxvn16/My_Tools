@@ -2,9 +2,9 @@
 //
 // Storage: one JSON value in the KV namespace bound as READING. Free KV allows 1,000 writes a day;
 // the page saves at most once a minute while playing, plus once when playback stops.
-// Access: every request must carry the key set as the READING_SYNC_KEY secret on the Pages project.
+// Access: open, by the owner's choice (single user, no key to remember).
 
-export const MAX_ITEMS = 300;
+export const MAX_ITEMS = 200;
 const STORE_KEY = "progress";
 const ID_RE = /^[fu]:[0-9a-f]{64}$/;
 
@@ -35,19 +35,6 @@ export function mergeItems(base, incoming) {
   }
   const ids = Object.keys(merged).sort((a, b) => merged[b].updatedAt - merged[a].updatedAt);
   return Object.fromEntries(ids.slice(0, MAX_ITEMS).map((id) => [id, merged[id]]));
-}
-
-async function digest(text) {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-}
-
-// Compares hashes so the check takes the same time whatever the key.
-export async function keyMatches(given, expected) {
-  if (!given || !expected) return false;
-  const [a, b] = await Promise.all([digest(given), digest(expected)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
 }
 
 export async function readProgress(env) {

@@ -1,12 +1,11 @@
-import { cleanItems, keyMatches, mergeItems, readProgress, writeProgress } from "../../lib/progress.js";
+import { cleanItems, mergeItems, readProgress, writeProgress } from "../../lib/progress.js";
 
 // GET: every saved reading position. POST { items }: merge new positions and return the result.
+// No sign-in: the owner chose not to use a key, so anyone who finds this address can read the list.
+// Guards keep strangers from filling the store: size limit, entry limit, strict validation.
 async function guard(request, env) {
-  if (!env.READING || !env.READING_SYNC_KEY) {
+  if (!env.READING) {
     return Response.json({ error: "Website chưa bật đồng bộ trang đang đọc." }, { status: 503 });
-  }
-  if (!(await keyMatches(request.headers.get("x-sync-key"), env.READING_SYNC_KEY))) {
-    return Response.json({ error: "Mã đồng bộ không đúng." }, { status: 401 });
   }
   return null;
 }
@@ -32,6 +31,9 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: "Dữ liệu không hợp lệ." }, { status: 400 });
   }
   const incoming = cleanItems(body?.items);
+  if (Object.keys(incoming).length > 20) {
+    return Response.json({ error: "Gửi quá nhiều mục một lần." }, { status: 413 });
+  }
   const current = await readProgress(env);
   const merged = mergeItems(current, incoming);
   if (JSON.stringify(merged) !== JSON.stringify(current)) await writeProgress(env, merged);

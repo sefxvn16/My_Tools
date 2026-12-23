@@ -1,7 +1,6 @@
 // Ghi nhớ trang đang đọc của từng tài liệu: lưu ngay trong trình duyệt, và đồng bộ qua /api/progress
-// (Cloudflare KV) khi thiết bị đã nhập mã đồng bộ ở trang key.html. Mất mạng vẫn lưu được trên máy.
+// (Cloudflare KV) để máy khác đọc tiếp được. Mất mạng vẫn lưu được trên máy, có mạng lại thì gửi bù.
 const LOCAL_KEY = "tts-reading-progress";
-const SYNC_KEY = "reading-sync-key";
 const SYNC_EVERY_MS = 60000; // KV miễn phí cho 1.000 lần ghi mỗi ngày
 
 let items = loadLocal();
@@ -29,11 +28,6 @@ try {
   dirty = JSON.parse(localStorage.getItem(`${LOCAL_KEY}-pending`) || "{}") || {};
 } catch { dirty = {}; }
 
-function syncKey() {
-  try { return localStorage.getItem(SYNC_KEY) || ""; } catch { return ""; }
-}
-
-export const syncEnabled = () => Boolean(syncKey());
 
 function merge(incoming) {
   let changed = false;
@@ -95,7 +89,7 @@ export function record(id, { name, page, pages, url }, now = false) {
 }
 
 function scheduleSync(now) {
-  if (!syncEnabled() || !Object.keys(dirty).length) return;
+  if (!Object.keys(dirty).length) return;
   clearTimeout(timer);
   const wait = now ? 0 : Math.max(0, lastSync + SYNC_EVERY_MS - Date.now());
   timer = setTimeout(() => push(), wait);
@@ -105,7 +99,7 @@ async function request(method, body, keepalive = false) {
   const res = await fetch("/api/progress", {
     method,
     keepalive,
-    headers: { "x-sync-key": syncKey(), ...(body ? { "content-type": "application/json" } : {}) },
+    headers: body ? { "content-type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -115,7 +109,7 @@ async function request(method, body, keepalive = false) {
 
 async function push(keepalive = false) {
   const sending = dirty;
-  if (!syncEnabled() || !Object.keys(sending).length) return;
+  if (!Object.keys(sending).length) return;
   dirty = {};
   lastSync = Date.now();
   try {
@@ -129,7 +123,6 @@ async function push(keepalive = false) {
 
 // Lấy vị trí đã lưu từ máy khác, rồi gửi những gì máy này lưu lúc mất mạng.
 export async function pull() {
-  if (!syncEnabled()) return { ok: false };
   try {
     const data = await request("GET");
     if (merge(data.items)) notify();

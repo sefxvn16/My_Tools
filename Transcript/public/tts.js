@@ -581,14 +581,7 @@ function renderRecent() {
 }
 
 function setSyncNote(error) {
-  const note = $("tts-sync-note");
-  note.replaceChildren();
-  if (progress.syncEnabled() && !error) return;
-  note.append(error ? `Chưa đồng bộ được trang đang đọc: ${error} ` : "Trang đang đọc mới chỉ lưu trên máy này. ");
-  const a = document.createElement("a");
-  a.href = "/key.html";
-  a.textContent = error ? "Kiểm tra mã đồng bộ" : "Bật đồng bộ nhiều máy";
-  note.append(a);
+  $("tts-sync-note").textContent = error ? `Chưa đồng bộ được trang đang đọc với máy khác: ${error}` : "";
 }
 
 progress.onChange(() => {
@@ -597,5 +590,4 @@ progress.onChange(() => {
   if (doc && !$("tts-sections").classList.contains("hidden") && !job && !typing) renderPageStart();
 });
 renderRecent();
-setSyncNote();
-progress.pull().then((r) => setSyncNote(r.ok || !progress.syncEnabled() ? null : r.error));
+progress.pull().then((r) => setSyncNote(r.ok ? null : r.error));

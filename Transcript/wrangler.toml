@@ -4,3 +4,8 @@ compatibility_date = "2026-10-01"
 
 [ai]
 binding = "AI"
+
+# Trang đang đọc của Text to Speech (functions/api/progress.js), đồng bộ giữa các máy
+[[kv_namespaces]]
+binding = "READING"
+id = "98f8518fa0364466b5866c28cfd399be"
